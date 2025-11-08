@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Access Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+
+        .location-container {
+            margin: 30px 0;
+            padding: 20px;
+            border-radius: 15px;
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+        }
+
+        .location-info {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: none;
+        }
+
+        .location-info.show {
+            display: block;
+        }
+
+        .coordinates {
+            font-family: monospace;
+            font-size: 1.2em;
+            margin: 10px 0;
+            padding: 10px;
+            background: #fff;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        .map-container {
+            margin: 20px 0;
+            height: 300px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #e9ecef;
+            display: none;
+        }
+
+        .map-container.show {
+            display: block;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .permission-note {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            .map-container {
+                height: 250px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📍 Location Access Demo</h1>
+        
+        <div class="permission-note">
+            <strong>Important:</strong> Location access requires browser permission. This cannot be bypassed for security reasons.
+        </div>
+
+        <div id="status" class="status info">
+            Click "Get Location" to request your current position
+        </div>
+
+        <div class="location-container">
+            <button id="getLocationBtn" class="btn btn-primary">Get Location</button>
+            <button id="watchLocationBtn" class="btn btn-primary" disabled>Watch Location</button>
+            <button id="stopWatchBtn" class="btn btn-primary" disabled>Stop Watching</button>
+        </div>
+
+        <div id="locationInfo" class="location-info">
+            <h3>Your Current Location</h3>
+            <div class="coordinates">
+                <strong>Latitude:</strong> <span id="latitude">-</span><br>
+                <strong>Longitude:</strong> <span id="longitude">-</span><br>
+                <strong>Accuracy:</strong> <span id="accuracy">-</span> meters<br>
+                <strong>Timestamp:</strong> <span id="timestamp">-</span>
+            </div>
+        </div>
+
+        <div id="mapContainer" class="map-container">
+            <h3>Location on Map</h3>
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script>
+        class LocationApp {
+            constructor() {
+                this.status = document.getElementById('status');
+                this.locationInfo = document.getElementById('locationInfo');
+                this.mapContainer = document.getElementById('mapContainer');
+                
+                this.latitude = document.getElementById('latitude');
+                this.longitude = document.getElementById('longitude');
+                this.accuracy = document.getElementById('accuracy');
+                this.timestamp = document.getElementById('timestamp');
+                
+                this.getLocationBtn = document.getElementById('getLocationBtn');
+                this.watchLocationBtn = document.getElementById('watchLocationBtn');
+                this.stopWatchBtn = document.getElementById('stopWatchBtn');
+                
+                this.watchId = null;
+                
+                this.bindEvents();
+            }
+
+            bindEvents() {
+                this.getLocationBtn.addEventListener('click', () => this.getLocation());
+                this.watchLocationBtn.addEventListener('click', () => this.watchLocation());
+                this.stopWatchBtn.addEventListener('click', () => this.stopWatching());
+            }
+
+            getLocation() {
+                this.updateStatus('Requesting location...', 'info');
+                this.getLocationBtn.disabled = true;
+
+                if (!navigator.geolocation) {
+                    this.updateStatus('Geolocation is not supported by this browser', 'error');
+                    this.getLocationBtn.disabled = false;
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => this.handleLocationSuccess(position),
+                    (error) => this.handleLocationError(error),
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 60000
+                    }
+                );
+            }
+
+            watchLocation() {
+                this.updateStatus('Starting location watch...', 'info');
+                this.watchLocationBtn.disabled = true;
+                this.stopWatchBtn.disabled = false;
+
+                this.watchId = navigator.geolocation.watchPosition(
+                    (position) => this.handleLocationSuccess(position),
+                    (error) => this.handleLocationError(error),
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 60000
+                    }
+                );
+            }
+
+            stopWatching() {
+                if (this.watchId) {
+                    navigator.geolocation.clearWatch(this.watchId);
+                    this.watchId = null;
+                    this.updateStatus('Location watching stopped', 'info');
+                    this.watchLocationBtn.disabled = false;
+                    this.stopWatchBtn.disabled = true;
+                }
+            }
+
+            handleLocationSuccess(position) {
+                const { latitude, longitude, accuracy } = position.coords;
+                const timestamp = new Date(position.timestamp).toLocaleString();
+
+                this.latitude.textContent = latitude.toFixed(6);
+                this.longitude.textContent = longitude.toFixed(6);
+                this.accuracy.textContent = accuracy.toFixed(1);
+                this.timestamp.textContent = timestamp;
+
+                this.locationInfo.classList.add('show');
+                this.mapContainer.classList.add('show');
+                this.getLocationBtn.disabled = false;
+                this.watchLocationBtn.disabled = false;
+
+                this.updateStatus(`Location obtained! Accuracy: ${accuracy.toFixed(1)} meters`, 'success');
+                this.showMap(latitude, longitude);
+            }
+
+            handleLocationError(error) {
+                let errorMessage = 'Unknown error occurred';
+                
+                switch(error.code) {
+                    case error.PERMISSION_DENIED:
+                        errorMessage = 'Location permission denied by user';
+                        break;
+                    case error.POSITION_UNAVAILABLE:
+                        errorMessage = 'Location information unavailable';
+                        break;
+                    case error.TIMEOUT:
+                        errorMessage = 'Location request timed out';
+                        break;
+                }
+
+                this.updateStatus(`Location error: ${errorMessage}`, 'error');
+                this.getLocationBtn.disabled = false;
+                this.watchLocationBtn.disabled = false;
+            }
+
+            showMap(lat, lng) {
+                // Create a simple map using OpenStreetMap
+                const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.01},${lat-0.01},${lng+0.01},${lat+0.01}&layer=mapnik&marker=${lat},${lng}`;
+                
+                const mapDiv = document.getElementById('map');
+                mapDiv.innerHTML = `<iframe width="100%" height="100%" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="${mapUrl}"></iframe>`;
+            }
+
+            updateStatus(message, type) {
+                this.status.textContent = message;
+                this.status.className = `status ${type}`;
+            }
+        }
+
+        // Initialize the app when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new LocationApp();
+        });
+    </script>
+</body>
+</html> 
